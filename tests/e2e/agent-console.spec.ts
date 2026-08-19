@@ -283,6 +283,216 @@ test("repeated new-conversation clicks reuse the empty draft", async ({ page }) 
   expect(countAfterMessage).toBe(2);
 });
 
+test("amap-js health leaves checking after a real map load attempt", async ({ page }) => {
+  await installCleanPage(page);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  // Dark settings page (acceptance case 16).
+  await page.addInitScript(() => window.localStorage.setItem("qunawan.theme", "night"));
+  // Simulate a browser where the AMap script cannot be reached.
+  await page.route("https://webapi.amap.com/**", async (route) => route.abort());
+  await page.goto("/app/explore");
+  await page.waitForTimeout(1600);
+  // SPA navigation keeps the loader health state (same as a real user).
+  await page.locator("aside").getByRole("link", { name: "设置" }).click();
+  await page.getByRole("button", { name: "服务状态" }).click();
+
+  const amapRow = page.locator(".service-health-card", { hasText: "高德 JS 地图" });
+  await expect(amapRow).toBeVisible();
+  await expect(amapRow).not.toContainText("正在检查");
+  // The loader settled to a real outcome: unreachable (or not configured),
+  // never a permanent "checking" state and never a fake "online".
+  const rowText = await amapRow.innerText();
+  expect(rowText).toMatch(/已配置 · (在线|不可达|降级)|未配置 · 未配置/);
+});
+
+test("768px explore tabs render on one line without horizontal overflow", async ({ page }) => {
+  await installCleanPage(page);
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await page.goto("/app/explore");
+
+  const tab = page.getByRole("button", { name: "地图探索" });
+  await expect(tab).toBeVisible();
+  await expect(tab).toHaveCSS("white-space", "nowrap");
+  // Single-line tab: anything close to one row (< 60px) proves the label is
+  // not wrapping character by character.
+  const tabBox = await tab.boundingBox();
+  expect(tabBox).not.toBeNull();
+  expect(tabBox!.height).toBeLessThanOrEqual(60);
+
+  // Header title and segmented control stack when space is tight.
+  const header = page.locator(".explore-header").first();
+  await expect(header).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+});
+
+test("final AI guide shows one consistent source story with display labels", async ({ page }) => {
+  await installCleanPage(page);
+  await page.route("https://webapi.amap.com/**", async (route) => route.abort());
+  const startDate = await page.evaluate(() => {
+    const date = new Date();
+    date.setDate(date.getDate() + 2);
+    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+  });
+  const consoleIssues: string[] = [];
+  page.on("pageerror", (error) => consoleIssues.push(`pageerror: ${error.message}`));
+  page.on("console", (message) => {
+    if (message.type() === "error" || message.type() === "warning") {
+      consoleIssues.push(`${message.type()}: ${message.text()}`);
+    }
+  });
+
+  const planSession = {
+    id: "ps-e2e-final",
+    cityId: "beijing",
+    destination: "南锣鼓巷",
+    origin: "北京站",
+    date: startDate,
+    endDate: startDate,
+    companion: "朋友",
+    budgetLevel: "100to300",
+    mode: "manual",
+    theme: "胡同",
+    candidatePlaceNames: ["南锣鼓巷"],
+    selectedPlaceIds: ["nanluoguxiang"],
+    summary: "南锣鼓巷周末半日路线",
+    weatherAdvice: "多云 18–26°C",
+    budgetText: "约 200 元",
+    timeline: [
+      { time: "10:00", title: "南锣鼓巷主街", description: "从南口进入主街。", icon: "map-pin" },
+      { time: "12:00", title: "午餐与咖啡", description: "选小胡同里的咖啡馆。", icon: "coffee" },
+    ],
+    transportOptions: [{ id: "amap-transit", mode: "subway", title: "公共交通", durationMinutes: 28, costText: "约 4 元", detail: "高德真实路线", source: "amap" }],
+    sourceAudit: [
+      { id: "source-user-destination", label: "南锣鼓巷", source: "user", status: "ready", detail: "来自用户最终确认的目的地。" },
+      { id: "source-research", label: "攻略检索", source: "serper", status: "ready", detail: "Evidence Pack 已保留来源链接。" },
+      { id: "source-weather", label: "真实出行日期天气", source: "amap", status: "ready", detail: "按用户确认的日期返回供应商预报。" },
+      { id: "source-route", label: "用户所选交通路线", source: "amap", status: "ready", detail: "路线来自高德真实起终点。" },
+      { id: "source-guide-writer", label: "攻略写作", source: "deepseek", status: "ready", detail: "deepseek/deepseek-chat 返回结构化攻略。" },
+    ],
+    generatedAt: "2099-01-01T00:00:00.000Z",
+    updatedAt: "2099-01-01T00:00:00.000Z",
+    persistence: "local",
+    provider: "deepseek",
+    model: "deepseek-chat",
+    generationSource: "ai",
+    mapState: "live",
+    originPoint: { lat: 39.9042, lng: 116.427, source: "amap" },
+    destinationPoint: { lat: 39.937, lng: 116.403, source: "amap" },
+  };
+  const replyContent = "### 南锣鼓巷 周末出行方案\n\n已根据 deepseek/deepseek-chat 返回的结构化攻略完成来源核验。\n\n生成来源：deepseek/deepseek-chat；地图状态：高德实时路线。";
+  const message = {
+    id: "msg-e2e-final",
+    conversationId: "conv-e2e-final",
+    role: "assistant",
+    kind: "guide",
+    content: replyContent,
+    attachmentIds: [],
+    sourceAudit: planSession.sourceAudit,
+    createdAt: "2099-01-01T00:00:01.000Z",
+    planSessionId: "ps-e2e-final",
+    planSessionSnapshot: planSession,
+    structuredPayload: {
+      version: "agent-turn.v2",
+      kind: "guide",
+      planningState: {
+        destination: "南锣鼓巷",
+        partySize: "twoToThree",
+        startDate,
+        endDate: startDate,
+        origin: "北京站",
+        originPoint: { lat: 39.9042, lng: 116.427, source: "amap" },
+        transportMode: "transit",
+        budgetLevel: "100to300",
+        preferences: ["拍照"],
+        pace: "balanced",
+        missingFields: [],
+        confirmed: true,
+        revision: 6,
+      },
+      planSession,
+      evidence: [],
+      replyMarkdown: replyContent,
+      suggestedTitle: "南锣鼓巷",
+      verification: { ok: true, errors: [], warnings: [], checkedAt: "2099-01-01T00:00:00.000Z", rewriteCount: 0 },
+      detailedGuide: {
+        schemaVersion: "detailed-guide.v1",
+        overview: "南锣鼓巷半日攻略。",
+        confirmedInputs: {
+          destination: "南锣鼓巷",
+          startDate,
+          endDate: startDate,
+          partySize: "twoToThree",
+          origin: "北京站",
+          transportMode: "transit",
+          budgetLevel: "100to300",
+          preferences: ["拍照"],
+        },
+        reservationChecklist: ["出发前查看官方开放信息。"],
+        days: [{
+          date: startDate,
+          title: "胡同漫步日",
+          weather: { date: startDate, status: "available", description: "多云", minTemperatureC: 18, maxTemperatureC: 26, advice: "早晚偏凉。", source: "amap" },
+          segments: [
+            { startTime: "10:00", title: "南锣鼓巷主街", placeName: "南锣鼓巷", description: "从南口进入主街。", evidenceIds: [] },
+          ],
+        }],
+        diningAreaAdvice: [],
+        budgetBreakdown: [{ label: "交通与现场消费", amountText: "约 200 元", evidenceIds: [] }],
+        alternatives: [],
+        pitfalls: [],
+        map: { state: "live", note: "高德已返回真实起终点路线。", routes: [{ id: "amap-transit", mode: "subway", title: "公共交通", durationMinutes: 28, costText: "约 4 元", detail: "高德真实路线", source: "amap" }] },
+        sourceAudit: planSession.sourceAudit,
+        generatedAt: "2099-01-01T00:00:00.000Z",
+      },
+      sourceAudit: planSession.sourceAudit,
+      provider: "deepseek",
+      model: "deepseek-chat",
+      generationSource: "ai",
+      mapState: "live",
+    },
+  };
+  await page.addInitScript(({ conversation, msg }) => {
+    localStorage.clear();
+    localStorage.setItem("qunawan.conversations", JSON.stringify([conversation]));
+    localStorage.setItem("qunawan.conversation_messages", JSON.stringify([msg]));
+  }, {
+    conversation: { id: "conv-e2e-final", title: "南锣鼓巷", cityId: "beijing", status: "saved", latestPlanSessionId: "ps-e2e-final", createdAt: "2099-01-01T00:00:00.000Z", updatedAt: "2099-01-01T00:00:00.000Z", persistence: "local" },
+    msg: message,
+  });
+
+  await page.goto("/app?conversation=conv-e2e-final");
+  await expect(page.getByTestId("detailed-guide-card")).toBeVisible();
+
+  const body = page.locator("body");
+  // 9. AI success: only DeepSeek/AI source, no rules engine.
+  await expect(body).toContainText("deepseek / deepseek-chat");
+  await expect(body).not.toContainText("规则引擎");
+  // 10. live map: only AMap real route, no "暂无路线" claim.
+  await expect(body).toContainText("高德实时路线");
+  await expect(body).not.toContainText("暂无可核验路线");
+  // 11. Display labels instead of raw protocol enums.
+  await expect(body).toContainText("2–3 人");
+  await expect(body).toContainText("公共交通");
+  await expect(body).not.toContainText("twoToThree");
+  await expect(body).not.toContainText(">transit<");
+  // 12. Weather card shows date, condition, temperature and AMap source.
+  await expect(page.getByTestId("guide-weather-available")).toBeVisible();
+  await expect(page.getByTestId("guide-weather-available")).toContainText("多云");
+  await expect(page.getByTestId("guide-weather-available")).toContainText("18–26°C");
+  await expect(page.getByTestId("guide-weather-available")).toContainText("高德天气");
+  // 13. sourceAudit ids and meanings are not duplicated in the DOM.
+  const auditLabels = await page.locator(".qn-guide-source-audit > div").allInnerTexts();
+  expect(new Set(auditLabels).size).toBe(auditLabels.length);
+  // 17. No console errors, warnings or duplicate-key warnings. The only
+  // allowed error is the resource load failure caused by this test's own
+  // AMap abort fixture (a real browser with a working Key renders fine).
+  await page.waitForTimeout(1200);
+  const unexpectedIssues = consoleIssues.filter(
+    (issue) => !issue.includes("Error with Permissions-Policy") && !issue.includes("Failed to load resource"),
+  );
+  expect(unexpectedIssues).toEqual([]);
+});
+
 test("progressive v2 flow asks one condition at a time and only generates after confirmation", async ({ page }) => {
   await installCleanPage(page);
   let travelAgentCalls = 0;

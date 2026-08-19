@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { DetailedGuide } from "../../types/detailedGuide";
+import { partySizeLabel, transportModeLabel } from "../../services/planningLabelService";
 
 type DetailedGuideCardProps = { guide: DetailedGuide };
 
@@ -54,8 +55,8 @@ export default function DetailedGuideCard({ guide }: DetailedGuideCardProps) {
       <div className="grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
         <div className="qn-confirm-row" style={{ cursor: "default" }}><span className="text-[var(--qn-muted)]">日期</span><strong className="ml-auto">{guide.confirmedInputs.startDate} 至 {guide.confirmedInputs.endDate}</strong></div>
         <div className="qn-confirm-row" style={{ cursor: "default" }}><span className="text-[var(--qn-muted)]">出发</span><strong className="ml-auto">{guide.confirmedInputs.origin}</strong></div>
-        <div className="qn-confirm-row" style={{ cursor: "default" }}><span className="text-[var(--qn-muted)]">人数</span><strong className="ml-auto">{guide.confirmedInputs.partySize}</strong></div>
-        <div className="qn-confirm-row" style={{ cursor: "default" }}><span className="text-[var(--qn-muted)]">交通</span><strong className="ml-auto">{guide.confirmedInputs.transportMode}</strong></div>
+        <div className="qn-confirm-row" style={{ cursor: "default" }}><span className="text-[var(--qn-muted)]">人数</span><strong className="ml-auto">{partySizeLabel(guide.confirmedInputs.partySize)}</strong></div>
+        <div className="qn-confirm-row" style={{ cursor: "default" }}><span className="text-[var(--qn-muted)]">交通</span><strong className="ml-auto">{transportModeLabel(guide.confirmedInputs.transportMode)}</strong></div>
       </div>
 
       <section className="qn-guide-section">

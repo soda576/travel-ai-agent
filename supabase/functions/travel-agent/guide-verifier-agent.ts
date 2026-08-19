@@ -1,5 +1,6 @@
-import type { EvidenceItem, PlanningState } from "./contracts.ts";
+import type { EvidenceItem, PlanningState, VerifiedFact } from "./contracts.ts";
 import { canonicalPlaceName, type DetailedGuide } from "./guide-schema.ts";
+import { extractPreciseClaims, supportsClaim } from "./verified-facts.ts";
 
 export type GuideVerification = {
   ok: boolean;
@@ -11,11 +12,12 @@ export type GuideVerification = {
 
 export const verifyDetailedGuide = (
   guide: DetailedGuide,
-  context: { state: PlanningState; allowedPlaceNames: string[]; evidence: EvidenceItem[] },
+  context: { state: PlanningState; allowedPlaceNames: string[]; evidence: EvidenceItem[]; verifiedFacts?: VerifiedFact[] },
   rewriteCount = 0,
 ): GuideVerification => {
   const errors: string[] = [];
   const allowed = new Set(context.allowedPlaceNames.map(canonicalPlaceName));
+  const verifiedFacts = context.verifiedFacts ?? [];
   const expectedDates = new Set<string>();
   let cursor = context.state.startDate ?? "";
   const endDate = context.state.endDate ?? cursor;
@@ -35,11 +37,30 @@ export const verifyDetailedGuide = (
     for (const segment of day.segments) {
       if (segment.placeName && !allowed.has(canonicalPlaceName(segment.placeName))) errors.push(`place outside allowlist: ${segment.placeName}`);
       for (const evidenceId of segment.evidenceIds) if (!context.evidence.some((item) => item.id === evidenceId)) errors.push(`missing evidence: ${evidenceId}`);
+      for (const { kind, claim } of extractPreciseClaims(segment.description)) {
+        if (!supportsClaim(kind, claim, verifiedFacts)) errors.push(`precise fact not verified: ${claim}`);
+      }
     }
   }
   if (expectedDates.size !== guide.days.length || [...expectedDates].some((date) => !guide.days.some((day) => day.date === date))) errors.push("guide does not cover the confirmed date range");
   if (guide.map.state === "live" && (guide.map.routes.length === 0 || guide.map.routes.some((route) => route.source !== "amap"))) errors.push("live map does not contain only verified AMap routes");
   if (guide.days.length === 0) errors.push("guide does not cover the confirmed date range");
+
+  // Precise facts must never appear anywhere without verified support: scan the
+  // overview, reservation checklist, pitfalls and budget breakdown too.
+  const scanTexts = [
+    guide.overview,
+    ...guide.reservationChecklist,
+    ...guide.pitfalls,
+    ...guide.diningAreaAdvice,
+    ...guide.budgetBreakdown.map((item) => item.amountText),
+  ];
+  for (const text of scanTexts) {
+    for (const { kind, claim } of extractPreciseClaims(text)) {
+      if (!supportsClaim(kind, claim, verifiedFacts)) errors.push(`precise fact not verified: ${claim}`);
+    }
+  }
+
   return { ok: errors.length === 0, errors, warnings: guide.days.some((day) => day.weather.status !== "available") ? ["some dates have no reliable forecast"] : [], checkedAt: new Date().toISOString(), rewriteCount };
 };
 

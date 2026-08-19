@@ -8,6 +8,10 @@ export type VerifiedPlace = {
   curationStatus: "curated" | "needsReview";
   destinationPoint?: GeoPoint;
   nearbyPlaceNames: string[];
+  /** Curated place facts that may become verified facts. */
+  openingHoursText?: string;
+  reservationRequired?: boolean;
+  estimatedCostText?: string;
 };
 
 export type PlaceVerificationGateway = (kind: "places" | "geocode", params: Record<string, string>) => Promise<{ ok: boolean; body: Record<string, unknown> }>;
@@ -57,6 +61,9 @@ export const verifyDestination = async (state: PlanningState, cityId: string, ga
     curationStatus: isCurated ? "curated" : "needsReview",
     ...(destinationPoint ? { destinationPoint } : {}),
     nearbyPlaceNames,
+    ...(isCurated && typeof candidate.opening_hours_text === "string" && candidate.opening_hours_text ? { openingHoursText: text(candidate.opening_hours_text) } : {}),
+    ...(isCurated && typeof candidate.reservation_required === "boolean" ? { reservationRequired: Boolean(candidate.reservation_required) } : {}),
+    ...(isCurated && typeof candidate.estimated_cost_text === "string" && candidate.estimated_cost_text ? { estimatedCostText: text(candidate.estimated_cost_text) } : {}),
   };
   return {
     place,

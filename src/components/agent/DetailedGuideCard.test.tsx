@@ -55,4 +55,25 @@ describe("DetailedGuideCard weather presentation", () => {
     expect(html).toContain("暂未覆盖该日期");
     expect(html).toContain("不用当前天气代替");
   });
+
+  it("renders display labels instead of protocol enums for confirmed inputs", () => {
+    const guide = createGuide({
+      date: "2026-08-15",
+      status: "available",
+      description: "晴",
+      minTemperatureC: 20,
+      maxTemperatureC: 28,
+      advice: "适合出行",
+      source: "amap",
+    } as DetailedGuide["days"][number]["weather"]);
+    guide.confirmedInputs.partySize = "twoToThree";
+    guide.confirmedInputs.transportMode = "transit";
+
+    const html = renderToStaticMarkup(<DetailedGuideCard guide={guide} />);
+    expect(html).toContain("2–3 人");
+    expect(html).toContain("公共交通");
+    expect(html).not.toContain("twoToThree");
+    expect(html).not.toContain(">transit<");
+    expect(html).not.toContain("transit");
+  });
 });

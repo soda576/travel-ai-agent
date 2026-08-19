@@ -1,4 +1,5 @@
 import type { ServiceHealthSnapshot, ServiceRuntimeStatus } from "./serviceHealthProbeService";
+import { getAmapBrowserHealth } from "./amapBrowserService";
 
 export type ServiceHealthStatus = ServiceRuntimeStatus;
 
@@ -21,6 +22,7 @@ export const serviceHealthService = {
     const amapJs = env("VITE_AMAP_JS_KEY");
     const amapSecurity = env("VITE_AMAP_SECURITY_JS_CODE");
     const llmProvider = env("VITE_LLM_PROVIDER");
+    const amapBrowserHealth = getAmapBrowserHealth();
 
     return [
       {
@@ -46,21 +48,46 @@ export const serviceHealthService = {
       {
         id: "amap-js",
         label: "高德 JS 地图",
-        status: amapJs && amapSecurity ? "checking" : "not_configured",
+        // A configured Key only means "configured". The real status comes from
+        // the browser loader: checking while loading, reachable after a
+        // successful render, unreachable/degraded on failure.
+        status: !(amapJs && amapSecurity)
+          ? "not_configured"
+          : amapBrowserHealth.status === "not_configured"
+            ? "checking"
+            : amapBrowserHealth.status,
         configured: Boolean(amapJs && amapSecurity),
         capability: "真实地图底图渲染",
         source: amapJs && amapSecurity ? "amap-js" : "static-route-card",
-        detail: amapJs && amapSecurity ? "已配置；浏览器脚本加载状态会在地图页面显示。" : "未配置高德 JS Key (使用静态路线卡片)",
+        detail: !(amapJs && amapSecurity)
+          ? "未配置高德 JS Key (使用静态路线卡片)"
+          : amapBrowserHealth.status === "not_configured"
+            ? "已配置；首次打开地图页后显示真实加载结果。"
+            : amapBrowserHealth.detail,
         nextStep: amapJs && amapSecurity ? undefined : "配置 VITE_AMAP_JS_KEY 和 VITE_AMAP_SECURITY_JS_CODE。",
       },
       {
         id: "llm",
         label: "LLM 结构化攻略",
-        status: apiBase && llmProvider ? (snapshot?.functions.status ?? "checking") : "not_configured",
+        // A reachable Functions gateway does not prove that the upstream model
+        // key, balance or quota can complete a generation request.
+        status: !apiBase || !llmProvider
+          ? "not_configured"
+          : !snapshot
+            ? "checking"
+            : snapshot.functions.status === "reachable"
+              ? "degraded"
+              : snapshot.functions.status,
         configured: Boolean(apiBase && llmProvider),
         capability: "结构化 AI 攻略、偏好总结和来源提示",
         source: apiBase && llmProvider ? "llm-proxy" : "rules",
-        detail: apiBase && llmProvider ? (snapshot?.functions.detail ?? "正在检查 LLM Proxy 所在网关。") : "使用本地 Deterministic Rules 引擎",
+        detail: !apiBase || !llmProvider
+          ? "使用本地 Deterministic Rules 引擎"
+          : !snapshot
+            ? "正在检查 LLM Proxy 所在网关。"
+            : snapshot.functions.status === "reachable"
+              ? "LLM Proxy 网关可达；模型密钥、额度与生成能力将在实际规划时验证。"
+              : snapshot.functions.detail,
         nextStep: apiBase && llmProvider ? undefined : "配置 VITE_LLM_PROVIDER 和后端 LLM secret。",
       },
       {

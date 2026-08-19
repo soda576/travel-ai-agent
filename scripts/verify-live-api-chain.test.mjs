@@ -47,10 +47,11 @@ test("live verification report retains provider provenance and normalizes planni
         generationSource: "ai",
         mapState: "unavailable",
         mapReason: "真实起终点路线暂不可用，未使用估算坐标。",
-        planSession: { id: "live-plan" },
-        detailedGuide: { schemaVersion: "detailed-guide.v1" },
+        replyMarkdown: "### 南锣鼓巷 周末出行方案\n\n已根据 deepseek/deepseek-chat 返回的结构化攻略完成来源核验。\n\n生成来源：deepseek/deepseek-chat；地图状态：暂无可核验路线。",
+        planSession: { id: "live-plan", generationSource: "ai", provider: "deepseek", model: "deepseek-chat", mapState: "unavailable" },
+        detailedGuide: { schemaVersion: "detailed-guide.v1", days: [] },
         verification: { ok: true },
-        sourceAudit: [{ id: "source-1" }],
+        sourceAudit: [{ id: "source-1", label: "测试", source: "curated" }, { id: "source-weather", label: "天气", source: "weather" }],
       },
     },
   ];
@@ -105,6 +106,18 @@ const validReport = () => ({
     generationSource: "ai",
     mapState: "unavailable",
     mapReason: "真实起终点路线暂不可用，未使用估算坐标。",
+    planSessionGenerationSource: "ai",
+    planSessionProvider: "deepseek",
+    planSessionModel: "deepseek-chat",
+    planSessionMapState: "unavailable",
+    mapStateConsistent: true,
+    sourceAuditIdsUnique: true,
+    markdownHasRulesFallback: false,
+    markdownHasUnverifiedMapText: false,
+    markdownHasRawEnum: false,
+    weatherSource: "weather",
+    routeSource: null,
+    weatherDatesFromAmap: true,
   },
 });
 
@@ -160,6 +173,54 @@ test("full provider verification rejects every missing V2 guide proof and estima
   const unexplainedUnavailable = validReport();
   unexplainedUnavailable.travelAgent.mapReason = null;
   assert.equal(hasPassedLiveVerification(unexplainedUnavailable), false);
+});
+
+test("full provider verification rejects source-contract violations", () => {
+  // AI success must never carry a rules fallback claim in the markdown.
+  const rulesMarkdown = validReport();
+  rulesMarkdown.travelAgent.markdownHasRulesFallback = true;
+  assert.equal(hasPassedLiveVerification(rulesMarkdown), false);
+
+  // live map must never claim an unverified route and must cite amap.
+  const liveWithUnverifiedText = validReport();
+  liveWithUnverifiedText.travelAgent.mapState = "live";
+  liveWithUnverifiedText.travelAgent.planSessionMapState = "live";
+  liveWithUnverifiedText.travelAgent.markdownHasUnverifiedMapText = true;
+  liveWithUnverifiedText.travelAgent.routeSource = "amap";
+  assert.equal(hasPassedLiveVerification(liveWithUnverifiedText), false);
+
+  const liveWithRulesRoute = validReport();
+  liveWithRulesRoute.travelAgent.mapState = "live";
+  liveWithRulesRoute.travelAgent.planSessionMapState = "live";
+  liveWithRulesRoute.travelAgent.routeSource = "rules";
+  assert.equal(hasPassedLiveVerification(liveWithRulesRoute), false);
+
+  const liveOk = validReport();
+  liveOk.travelAgent.mapState = "live";
+  liveOk.travelAgent.planSessionMapState = "live";
+  liveOk.travelAgent.markdownHasUnverifiedMapText = false;
+  liveOk.travelAgent.routeSource = "amap";
+  liveOk.travelAgent.weatherSource = "amap";
+  assert.equal(hasPassedLiveVerification(liveOk), true);
+
+  // Duplicate audit ids and inconsistent top-level/planSession metadata fail.
+  const duplicateIds = validReport();
+  duplicateIds.travelAgent.sourceAuditIdsUnique = false;
+  assert.equal(hasPassedLiveVerification(duplicateIds), false);
+
+  const inconsistentMetadata = validReport();
+  inconsistentMetadata.travelAgent.planSessionGenerationSource = "rules";
+  assert.equal(hasPassedLiveVerification(inconsistentMetadata), false);
+
+  // Raw protocol enums must never leak into the final markdown.
+  const rawEnum = validReport();
+  rawEnum.travelAgent.markdownHasRawEnum = true;
+  assert.equal(hasPassedLiveVerification(rawEnum), false);
+
+  // Weather results must come from amap when available.
+  const weatherNotAmap = validReport();
+  weatherNotAmap.travelAgent.weatherDatesFromAmap = false;
+  assert.equal(hasPassedLiveVerification(weatherNotAmap), false);
 });
 
 test("direct verifier execution accepts a relative script path", () => {

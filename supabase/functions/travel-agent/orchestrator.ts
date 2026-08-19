@@ -1,4 +1,4 @@
-import type { ProgressiveResult, PlanningState, TravelAgentInput } from "./contracts.ts";
+import type { ProgressiveResult, PlanningState, TravelAgentInput, SourceAudit } from "./contracts.ts";
 import { emptyPlanningState } from "./contracts.ts";
 import { getMissingFields, mergeRequirementState } from "./requirement-agent.ts";
 import { confirmationMarkdown, questionForField } from "./clarification-agent.ts";
@@ -8,8 +8,29 @@ import type { WeatherRouteResult } from "./weather-route-agent.ts";
 import { writeDetailedGuide, writeGuideWithOptionalLlm, type OptionalLlmWriter } from "./guide-writer-agent.ts";
 import type { GuideWriterInput } from "./guide-schema.ts";
 import { verifyDetailedGuide } from "./guide-verifier-agent.ts";
+import { buildVerifiedFacts } from "./verified-facts.ts";
 
 const nowIso = () => new Date().toISOString();
+
+const mergeSourceAudit = (...groups: SourceAudit[][]): SourceAudit[] => {
+  const byId = new Map<string, SourceAudit>();
+  for (const group of groups) {
+    for (const item of group) byId.set(item.id, item);
+  }
+  return [...byId.values()];
+};
+
+const finalReplyMarkdown = (destination: string, guide: { timeline?: Array<{ time: string; title: string; description: string }>; generationSource: "ai" | "rules"; provider: string; model: string; mapState: "live" | "estimated" | "unavailable" }) => {
+  const lines = [
+    `### ${destination} 周末出行方案`,
+    guide.generationSource === "ai"
+      ? `已根据 ${guide.provider}/${guide.model} 返回的结构化攻略完成来源核验。`
+      : "这是规则引擎生成的可执行起步方案，未把未经核验的精确事实写入攻略。",
+    ...(guide.timeline ?? []).map((item) => `- **${item.time}** ${item.title}：${item.description}`),
+    `生成来源：${guide.generationSource === "ai" ? `${guide.provider}/${guide.model}` : "规则引擎（rules）"}；地图状态：${guide.mapState === "live" ? "高德实时路线" : guide.mapState === "estimated" ? "部分定位可核验" : "暂无可核验路线"}。`,
+  ];
+  return lines.join("\n\n");
+};
 
 const ruleGuide = (state: PlanningState, cityId: string): ProgressiveResult => {
   const generatedAt = nowIso();
@@ -110,11 +131,18 @@ export const orchestrateProgressiveTurnWithServices = async (
   const researchAudit = research.status === "unavailable"
     ? [{ id: "source-research", label: "攻略检索", source: "inspiration-search", status: "fallback" as const, detail: research.fallbackReason ?? "搜索服务不可用，保留规则攻略。" }]
     : [{ id: "source-research", label: "攻略检索", source: research.providers.join("/") || "inspiration-search", status: research.status === "partial" ? "fallback" as const : "ready" as const, detail: research.status === "partial" ? research.fallbackReason ?? "部分搜索供应商不可用。" : "Evidence Pack 已保留来源链接和检索时间。" }];
-  const sourceAudit = [...result.sourceAudit, ...researchAudit];
   const verified = dependencies.verifyPlace ? await dependencies.verifyPlace(result.planningState) : undefined;
   const routeWeather = dependencies.weatherRoute
     ? await dependencies.weatherRoute(result.planningState, verified?.destinationPoint)
     : undefined;
+  // When real weather/route results exist, the rules draft's
+  // "source-route-unavailable" / "source-weather-unavailable" entries are
+  // superseded by the real provider states below; drop them so the final
+  // audit never contradicts itself.
+  const baseAudit = routeWeather
+    ? result.sourceAudit.filter((item) => !item.id.startsWith("source-route") && !item.id.startsWith("source-weather"))
+    : result.sourceAudit;
+  let sourceAudit: SourceAudit[] = [...baseAudit, ...researchAudit];
   if (verified) {
     sourceAudit.push({
       id: "source-place-verification",
@@ -136,7 +164,7 @@ export const orchestrateProgressiveTurnWithServices = async (
     sourceAudit.push({
       id: "source-route",
       label: "用户所选交通路线",
-      source: routeWeather.routes.length ? "amap" : "amap",
+      source: routeWeather.routes.length ? "amap" : "rules",
       status: routeWeather.routes.length ? "ready" : "fallback",
       detail: routeWeather.routes.length ? "路线来自高德真实起终点和用户选择的交通方式。" : routeWeather.fallbackReasons.join("；") || "未返回可核验路线。",
     });
@@ -152,6 +180,7 @@ export const orchestrateProgressiveTurnWithServices = async (
     relatedPlaceNames: [result.planningState.destination ?? "用户目的地"],
   })) ?? [];
   const evidence = [...research.evidence, ...weatherEvidence];
+  const verifiedFacts = buildVerifiedFacts(research.evidence, verified?.place);
   const writerInput: GuideWriterInput = {
     state: result.planningState,
     allowedPlaceNames: verified?.allowedPlaceNames ?? [result.planningState.destination ?? "用户目的地"],
@@ -160,24 +189,23 @@ export const orchestrateProgressiveTurnWithServices = async (
     routes: routeWeather?.routes ?? [],
     mapState: routeWeather?.mapState ?? result.mapState,
     sourceAudit,
+    verifiedFacts,
   };
   const writer = await writeGuideWithOptionalLlm(writerInput, dependencies.writeGuide);
   const writerAudit = { id: "source-guide-writer", label: "攻略写作", source: writer.provider, status: writer.generationSource === "ai" ? "ready" as const : "fallback" as const, detail: writer.generationSource === "ai" ? `${writer.provider}/${writer.model} 返回结构化攻略，已进入确定性校验。` : "使用确定性规则 Writer，未把无证据事实写入攻略。" };
   sourceAudit.push(writerAudit);
-  let detailedGuide = { ...writer.guide, sourceAudit };
-  let verification = verifyDetailedGuide(detailedGuide, {
+  const verifierContext = {
     state: result.planningState,
     allowedPlaceNames: verified?.allowedPlaceNames ?? [result.planningState.destination ?? "用户目的地"],
     evidence,
-  });
+    verifiedFacts,
+  };
+  let detailedGuide = { ...writer.guide, sourceAudit };
+  let verification = verifyDetailedGuide(detailedGuide, verifierContext);
   if (!verification.ok) {
     const rewritten = { ...writeDetailedGuide(writerInput), sourceAudit };
     detailedGuide = rewritten;
-    verification = verifyDetailedGuide(rewritten, {
-      state: result.planningState,
-      allowedPlaceNames: verified?.allowedPlaceNames ?? [result.planningState.destination ?? "用户目的地"],
-      evidence,
-    }, 1);
+    verification = verifyDetailedGuide(rewritten, verifierContext, 1);
   }
   const nextSession = result.planSession ? {
     ...result.planSession,
@@ -198,16 +226,48 @@ export const orchestrateProgressiveTurnWithServices = async (
         : "尚无对应日期天气预报。",
     } : {}),
   } : undefined;
+
+  // The final AI/rules outcome must be the single source of truth for the
+  // top-level result, the persisted plan session, the markdown reply, the
+  // detailed guide and the source audit. Never append AI state onto a rules
+  // draft: rebuild everything from the writer and real route/weather results.
+  const finalMapState = routeWeather?.mapState ?? result.mapState;
+  const finalSourceAudit = mergeSourceAudit(sourceAudit);
+  const finalTimeline = detailedGuide.days.flatMap((day) =>
+    day.segments.map((segment) => ({
+      time: segment.startTime,
+      title: segment.title,
+      description: segment.description,
+      icon: "map-pin",
+    })),
+  );
+  const finalReplyMarkdownValue = finalReplyMarkdown(
+    result.planningState.destination ?? "用户目的地",
+    {
+      timeline: finalTimeline,
+      generationSource: writer.generationSource,
+      provider: writer.provider,
+      model: writer.model,
+      mapState: finalMapState,
+    },
+  );
+  const finalPlanSession = nextSession ? {
+    ...nextSession,
+    timeline: finalTimeline,
+    mapState: finalMapState,
+    sourceAudit: finalSourceAudit,
+  } : nextSession;
   return {
     ...result,
     evidence,
-    sourceAudit,
+    sourceAudit: finalSourceAudit,
     provider: writer.provider,
     model: writer.model,
     generationSource: writer.generationSource,
-    mapState: routeWeather?.mapState ?? result.mapState,
-    detailedGuide,
+    mapState: finalMapState,
+    replyMarkdown: finalReplyMarkdownValue,
+    detailedGuide: { ...detailedGuide, sourceAudit: finalSourceAudit },
     verification,
-    planSession: nextSession ? { ...nextSession, sourceAudit } : nextSession,
+    planSession: finalPlanSession,
   };
 };

@@ -71,6 +71,19 @@ export type EvidenceItem = {
   relatedPlaceNames: string[];
 };
 
+/**
+ * A precise fact (opening hours, reservation requirement, ticket price) that
+ * may be written into a guide. Only official sources or already-curated data
+ * may produce these; ordinary search snippets cannot.
+ */
+export type VerifiedFact = {
+  kind: "opening_hours" | "reservation" | "ticket_price";
+  value: string;
+  evidenceIds: string[];
+  authority: "official" | "curated";
+  checkedAt: string;
+};
+
 export type ProgressiveResult = {
   version: "agent-turn.v2";
   kind: "clarification" | "confirmation" | "guide";

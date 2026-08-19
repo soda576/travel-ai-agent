@@ -13,3 +13,4 @@ apikey.txt
 !.env.example
 !.env.production.example
 .dsh-vision-toolkit/
+.freebuff/

@@ -73,9 +73,9 @@ export default function ConsoleHomePage() {
 
   return (
     <div className="h-full min-h-0" data-testid="travel-chat">
-      {/* Mobile-only: open the history drawer (slides in from the left). */}
+      {/* Mobile/tablet-only: open the history drawer (slides in from the left). */}
       {context.onOpenMobileHistory && (
-        <div className="mb-3 md:hidden">
+        <div className="mb-3 lg:hidden">
           <button
             onClick={context.onOpenMobileHistory}
             className="dashboard-city-button"

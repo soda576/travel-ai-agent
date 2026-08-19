@@ -52,3 +52,55 @@ test("system theme preference resolves and persists as data-theme-preference", a
   await page.getByRole("button", { name: "白天" }).click();
   await expect(page.locator("html")).toHaveAttribute("data-theme", "day");
 });
+
+const parseRgb = (value: string): [number, number, number] => {
+  const match = value.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+  if (!match) return [0, 0, 0];
+  return [Number(match[1]), Number(match[2]), Number(match[3])];
+};
+
+const luminance = (rgb: [number, number, number]) => {
+  const channel = (v: number) => {
+    const c = v / 255;
+    return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
+  };
+  return 0.2126 * channel(rgb[0]) + 0.7152 * channel(rgb[1]) + 0.0722 * channel(rgb[2]);
+};
+
+const contrastRatio = (foreground: string, background: string) => {
+  const l1 = luminance(parseRgb(foreground));
+  const l2 = luminance(parseRgb(background));
+  return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+};
+
+test("dark settings navigation distinguishes the active item and stays readable", async ({ page }) => {
+  await page.goto("/");
+  await page.evaluate(() => {
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+  });
+  await page.goto("/app/settings");
+  await page.getByRole("button", { name: "黑夜" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "night");
+
+  const nav = page.getByRole("navigation", { name: "设置导航" });
+  const active = nav.getByRole("button", { name: "通用设置" });
+  const panel = page.locator(".settings-nav");
+
+  // The active item must be visually distinguishable from the panel surface.
+  const activeBackground = await active.evaluate((element) => getComputedStyle(element).backgroundColor);
+  const panelBackground = await panel.evaluate((element) => getComputedStyle(element).backgroundColor);
+  expect(activeBackground).not.toBe(panelBackground);
+
+  // Inactive items must reach WCAG AA contrast against the panel surface.
+  const inactive = nav.getByRole("button", { name: "服务状态" });
+  const colors = await inactive.evaluate((element) => {
+    const style = getComputedStyle(element);
+    return { foreground: style.color, background: style.backgroundColor };
+  });
+  const ratio = contrastRatio(colors.foreground, colors.background);
+  expect(ratio).toBeGreaterThanOrEqual(4.5);
+
+  await page.getByRole("button", { name: "白天" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-theme", "day");
+});

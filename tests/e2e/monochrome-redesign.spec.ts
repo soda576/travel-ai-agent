@@ -210,7 +210,6 @@ for (const viewport of VIEWPORTS) {
     ];
     for (const route of routes) {
       await page.goto(route);
-      await page.waitForLoadState("networkidle").catch(() => undefined);
       expect(
         await noHorizontalOverflow(page),
         `${route} must not overflow horizontally at ${viewport.width}x${viewport.height}`,

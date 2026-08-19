@@ -71,7 +71,81 @@ describe("travel-agent progressive turn contract", () => {
     expect(result.question?.field).toBe("partySize");
   });
 
-  it("keeps the persisted plan session generation metadata aligned with the writer", async () => {
+  it("keeps the final AI metadata, route audit, map state, and markdown aligned", async () => {
+    const state = {
+      ...emptyPlanningState(),
+      destination: "南锣鼓巷",
+      partySize: "twoToThree" as const,
+      startDate: "2026-08-15",
+      endDate: "2026-08-15",
+      origin: "北京站",
+      originPoint: { lat: 39.9042, lng: 116.427, source: "amap" as const },
+      transportMode: "transit" as const,
+    };
+    const route = {
+      id: "amap-transit",
+      mode: "subway" as const,
+      title: "公共交通",
+      durationMinutes: 28,
+      costText: "约 4 元",
+      detail: "高德真实路线",
+      source: "amap" as const,
+    };
+    const result = await orchestrateProgressiveTurnWithServices(
+      { cityId: "beijing", planningState: state, action: { type: "confirm" } },
+      {
+        research: async () => ({
+          evidence: [{
+            id: "evidence-serper-1",
+            provider: "serper",
+            sourceType: "guide",
+            title: "南锣鼓巷攻略",
+            summary: "路线灵感",
+            sourceUrl: "https://example.com/guide",
+            retrievedAt: "2026-08-15T00:00:00.000Z",
+            claims: [],
+            relatedPlaceNames: ["南锣鼓巷"],
+          }],
+          providers: ["serper"],
+          providerOutcomes: [],
+          status: "ready",
+        }),
+        verifyPlace: async () => ({
+          status: "verified" as const,
+          place: { id: "nanluoguxiang", name: "南锣鼓巷", source: "curated" },
+          allowedPlaceNames: ["南锣鼓巷"],
+          destinationPoint: { lat: 39.937, lng: 116.403, source: "amap" as const, label: "南锣鼓巷" },
+        }),
+        weatherRoute: async () => ({
+          weatherByDate: [{ date: "2026-08-15", status: "available" as const, description: "晴", advice: "适合出行", source: "amap" as const }],
+          routes: [route],
+          mapState: "live" as const,
+          fallbackReasons: [],
+        }),
+        writeGuide: async (input) => ({
+          result: writeDetailedGuide(input),
+          provider: "deepseek",
+          model: "deepseek-chat",
+        }),
+      },
+    );
+
+    expect(result.generationSource).toBe("ai");
+    expect(result.provider).toBe("deepseek");
+    expect(result.planSession).toMatchObject({ generationSource: "ai", provider: "deepseek", model: "deepseek-chat", mapState: "live" });
+    expect(result.mapState).toBe(result.planSession?.mapState);
+    expect(result.detailedGuide?.map.state).toBe("live");
+    expect(result.replyMarkdown).not.toContain("规则引擎生成");
+    expect(result.replyMarkdown).not.toContain("暂无可核验路线");
+
+    const ids = result.sourceAudit.map((item) => item.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    const routeAudits = result.sourceAudit.filter((item) => item.id.startsWith("source-route"));
+    expect(routeAudits).toHaveLength(1);
+    expect(routeAudits[0]).toMatchObject({ id: "source-route", source: "amap", status: "ready" });
+  });
+
+  it("falls back completely to rules when the AI writer fails", async () => {
     const state = {
       ...emptyPlanningState(),
       destination: "南锣鼓巷",
@@ -85,16 +159,14 @@ describe("travel-agent progressive turn contract", () => {
     const result = await orchestrateProgressiveTurnWithServices(
       { cityId: "beijing", planningState: state, action: { type: "confirm" } },
       {
-        research: async () => ({ evidence: [], providers: [], providerOutcomes: [], status: "unavailable" }),
-        writeGuide: async (input) => ({ result: writeDetailedGuide(input), provider: "deepseek", model: "deepseek-chat" }),
+        research: async () => ({ evidence: [], providers: [], providerOutcomes: [], status: "unavailable" as const }),
+        writeGuide: async () => { throw new Error("writer unavailable"); },
       },
     );
-
-    expect(result.generationSource).toBe("ai");
-    expect(result.planSession).toMatchObject({
-      generationSource: "ai",
-      provider: "deepseek",
-      model: "deepseek-chat",
-    });
+    expect(result.generationSource).toBe("rules");
+    expect(result.provider).toBe("rules");
+    expect(result.planSession).toMatchObject({ generationSource: "rules", provider: "rules" });
+    expect(result.replyMarkdown).toContain("规则引擎");
+    expect(result.replyMarkdown).not.toContain("DeepSeek");
   });
 });

@@ -108,7 +108,7 @@ export default function ExplorePage() {
 
   return (
     <div className="space-y-6 pb-12" data-testid="explore-page">
-      <div className="flex flex-col gap-4 rounded-xl border border-[var(--qn-line)] bg-[var(--qn-surface)] p-5 sm:flex-row sm:items-center sm:justify-between">
+      <div className="explore-header flex flex-col gap-4 rounded-xl border border-[var(--qn-line)] bg-[var(--qn-surface)] p-5 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <h1 className="text-lg font-bold text-[var(--qn-ink)]">城市探索工作台 · 灵感与足迹</h1>
           <p className="mt-1 text-xs text-[var(--qn-muted)]">先定位真实地点，再查看来源、复核状态、攻略灵感和个人足迹。</p>
