@@ -1,0 +1,67 @@
+insert into public.places (
+  id, city_id, name, district, address, lat, lng, categories, tags, description,
+  recommendation, best_for, suitable_weather, suitable_time, estimated_duration_hours,
+  estimated_cost_level, estimated_cost_text, indoor_outdoor, crowd_level,
+  reservation_required, opening_hours_text, photo_url, nearby_place_ids,
+  is_hidden_gem, is_date_friendly, is_family_friendly, is_night_friendly,
+  source_note, verified_at
+) values
+(
+  '798', 'beijing', '798 艺术区', '朝阳区', '北京市朝阳区酒仙桥路 2 号', 39.9841, 116.4948,
+  array['美术馆','展览','工业园区'], array['拍照','展览','咖啡','情侣'],
+  '厂房、画廊、咖啡和街区感混在一起，适合慢慢逛。',
+  '不赶时间地看展、拍照、喝咖啡，一下午刚刚好。',
+  array['情侣','朋友','一个人'], array['晴天','阴天','小雨'], array['下午','傍晚'], 4,
+  'low', '人均 60-150 元', 'mixed', 'medium', false,
+  '园区全天开放，展馆以各机构公告为准', null, array['751','jiangfu-park','indigo'],
+  false, true, false, false, '人工种子数据，出发前建议校验展览和营业信息', now()
+),
+(
+  'liangma-river', 'beijing', '亮马河国际风情水岸', '朝阳区', '北京市朝阳区亮马河沿线', 39.9485, 116.4683,
+  array['Citywalk','夜游','情侣约会'], array['散步','夜景','拍照','餐厅'],
+  '北京很适合傍晚散步的一条水岸路线。',
+  '傍晚出发最舒服，夜景亮起来以后很有约会感。',
+  array['情侣','朋友'], array['晴天','阴天'], array['傍晚','晚上'], 2.5,
+  'low', '免费，吃喝另算', 'outdoor', 'medium', false,
+  '开放街区，全天可达', null, array['solana','chaoyang-park','sanlitun'],
+  false, true, false, true, '人工种子数据，出发前建议校验天气和施工信息', now()
+),
+(
+  'red-brick', 'beijing', '红砖美术馆', '朝阳区', '北京市朝阳区崔各庄乡何各庄村顺白路马泉营西路路口西 100 米', 40.0478, 116.4971,
+  array['美术馆','展览'], array['建筑','拍照','安静','小众'],
+  '建筑和庭院本身就很好逛，展览之外也有停留感。',
+  '天气不好时也能稳稳安排，适合慢节奏约会。',
+  array['情侣','一个人'], array['阴天','小雨','雨天'], array['上午','下午'], 3,
+  'medium', '门票约 120-160 元', 'mixed', 'medium', true,
+  '以官方公告和购票平台为准', null, array['wenyu-river'],
+  true, true, false, false, '人工种子数据，票价和开放日需上线前复核', now()
+)
+on conflict (id) do update set
+  name = excluded.name,
+  district = excluded.district,
+  address = excluded.address,
+  lat = excluded.lat,
+  lng = excluded.lng,
+  categories = excluded.categories,
+  tags = excluded.tags,
+  description = excluded.description,
+  recommendation = excluded.recommendation,
+  best_for = excluded.best_for,
+  suitable_weather = excluded.suitable_weather,
+  suitable_time = excluded.suitable_time,
+  estimated_duration_hours = excluded.estimated_duration_hours,
+  estimated_cost_level = excluded.estimated_cost_level,
+  estimated_cost_text = excluded.estimated_cost_text,
+  indoor_outdoor = excluded.indoor_outdoor,
+  crowd_level = excluded.crowd_level,
+  reservation_required = excluded.reservation_required,
+  opening_hours_text = excluded.opening_hours_text,
+  photo_url = excluded.photo_url,
+  nearby_place_ids = excluded.nearby_place_ids,
+  is_hidden_gem = excluded.is_hidden_gem,
+  is_date_friendly = excluded.is_date_friendly,
+  is_family_friendly = excluded.is_family_friendly,
+  is_night_friendly = excluded.is_night_friendly,
+  source_note = excluded.source_note,
+  verified_at = excluded.verified_at,
+  updated_at = now();

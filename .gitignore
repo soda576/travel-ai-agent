@@ -1,0 +1,15 @@
+node_modules/
+dist/
+artifacts/
+test-results/
+.superpowers/
+.worktrees/
+supabase/.temp/
+.DS_Store
+*.tsbuildinfo
+.env
+.env.*
+apikey.txt
+!.env.example
+!.env.production.example
+.dsh-vision-toolkit/

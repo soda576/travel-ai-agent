@@ -1,0 +1,100 @@
+/* ==========================================================================
+   去哪玩 · Monochrome Design Tokens (2026-08-15)
+   Light default on :root; dark on :root[data-theme="night"].
+   Old tokens in src/index.css are one-way aliases during migration and must
+   not be used by new code.
+   ========================================================================== */
+
+:root {
+  /* --- surfaces --- */
+  --qn-canvas: #f7f7f5;          /* page background (warm off-white) */
+  --qn-sidebar: #f2f2f0;         /* left workspace */
+  --qn-surface: #ffffff;         /* main surface */
+  --qn-surface-muted: #f0f0ed;   /* hover, groups, input wells */
+  --qn-surface-strong: #e8e8e4;  /* pressed, active wells */
+
+  /* --- text --- */
+  --qn-ink: #171717;             /* primary text & primary button */
+  --qn-body: #4d4d4a;            /* body copy */
+  --qn-muted: #7a7a75;           /* secondary info */
+
+  /* --- lines --- */
+  --qn-line: #e3e3df;            /* default border */
+  --qn-line-strong: #cfcfca;     /* strong divider / focus ring outer */
+
+  /* --- product accent (single low-saturation cool color) --- */
+  --qn-focus: #9cb8f4;           /* focus ring, selection, map marker */
+
+  /* --- semantic status (never decorative card backgrounds) --- */
+  --qn-success: #2f8f62;
+  --qn-warning: #b7791f;
+  --qn-error: #c94a4a;
+  --qn-info: #5b78b8;
+
+  /* --- typography --- */
+  --qn-font-sans: "PingFang SC", "Hiragino Sans GB", "Noto Sans SC",
+    "Microsoft YaHei", Inter, system-ui, sans-serif;
+  --qn-font-display: "Noto Serif SC", "Songti SC", STSong, serif;
+
+  /* --- spacing (4px base) --- */
+  --qn-space-1: 4px;
+  --qn-space-2: 8px;
+  --qn-space-3: 12px;
+  --qn-space-4: 16px;
+  --qn-space-5: 20px;
+  --qn-space-6: 24px;
+  --qn-space-8: 32px;
+  --qn-space-12: 48px;
+  --qn-space-16: 64px;
+  --qn-space-24: 96px;
+
+  /* --- radius --- */
+  --qn-radius-control: 8px;      /* buttons, inputs, chips */
+  --qn-radius-panel: 12px;       /* panels, cards */
+  --qn-radius-container: 16px;   /* emphasized containers */
+  --qn-radius-pill: 9999px;
+
+  /* --- shadow: default none; one low-alpha layer for overlays/composer --- */
+  --qn-shadow-none: none;
+  --qn-shadow-1: 0 1px 2px rgba(23, 23, 23, 0.05);
+  --qn-shadow-overlay: 0 12px 32px rgba(23, 23, 23, 0.12);
+
+  /* --- motion --- */
+  --qn-duration-fast: 120ms;
+  --qn-duration-base: 180ms;
+  --qn-duration-slow: 240ms;
+  --qn-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  /* --- layout --- */
+  --qn-sidebar-width: 280px;
+  --qn-sidebar-width-collapsed: 72px;
+  --qn-content-max: 960px;
+  --qn-results-width: 380px;
+}
+
+:root[data-theme="night"] {
+  color-scheme: dark;
+
+  --qn-canvas: #111113;
+  --qn-sidebar: #171719;
+  --qn-surface: #1d1d20;
+  --qn-surface-muted: #262629;
+  --qn-surface-strong: #2e2e32;
+
+  --qn-ink: #f3f3f1;
+  --qn-body: #c7c7c2;
+  --qn-muted: #96969b;
+
+  --qn-line: #333337;
+  --qn-line-strong: #48484d;
+
+  --qn-focus: #a9c0f6;
+
+  --qn-success: #4fae82;
+  --qn-warning: #d29a4a;
+  --qn-error: #e07070;
+  --qn-info: #8aa3d8;
+
+  --qn-shadow-1: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --qn-shadow-overlay: 0 12px 32px rgba(0, 0, 0, 0.55);
+}

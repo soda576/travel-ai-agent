@@ -1,0 +1,158 @@
+/* ==========================================================================
+   去哪玩 · Foundations (2026-08-15)
+   Body, headings, links, focus, scrollbars, form bases, reduced motion.
+   ========================================================================== */
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--qn-canvas);
+  color: var(--qn-ink);
+  font-family: var(--qn-font-sans);
+  font-size: 16px;
+  line-height: 1.6;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  color: var(--qn-ink);
+  font-weight: 650;
+  line-height: 1.25;
+  margin: 0 0 var(--qn-space-3);
+}
+
+p {
+  margin: 0 0 var(--qn-space-3);
+}
+
+small {
+  color: var(--qn-muted);
+  font-size: 12px;
+}
+
+a {
+  color: var(--qn-ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: var(--qn-line-strong);
+}
+
+a:hover {
+  text-decoration-color: currentColor;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  outline: 2px solid var(--qn-focus);
+  outline-offset: 2px;
+  border-radius: var(--qn-radius-control);
+}
+
+::selection {
+  background: var(--qn-focus);
+  color: var(--qn-ink);
+}
+
+/* Neutral scrollbars in both themes */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--qn-line-strong) transparent;
+}
+
+*::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+*::-webkit-scrollbar-thumb {
+  background: var(--qn-line-strong);
+  border-radius: var(--qn-radius-pill);
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* --- basic form bases --- */
+.ui-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--qn-space-2);
+}
+
+.ui-field > label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--qn-body);
+}
+
+.ui-input,
+.ui-select,
+.ui-textarea {
+  min-height: 44px;
+  padding: var(--qn-space-3) var(--qn-space-4);
+  background: var(--qn-surface);
+  color: var(--qn-ink);
+  border: 1px solid var(--qn-line);
+  border-radius: var(--qn-radius-control);
+  transition: border-color var(--qn-duration-fast) var(--qn-ease),
+    background-color var(--qn-duration-fast) var(--qn-ease);
+}
+
+.ui-input:hover,
+.ui-select:hover,
+.ui-textarea:hover {
+  border-color: var(--qn-line-strong);
+}
+
+.ui-input:focus-visible,
+.ui-select:focus-visible,
+.ui-textarea:focus-visible {
+  outline: none;
+  border-color: var(--qn-focus);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--qn-focus) 35%, transparent);
+}
+
+.ui-input::placeholder,
+.ui-textarea::placeholder {
+  color: var(--qn-muted);
+  opacity: 0.8;
+}
+
+.ui-input:disabled,
+.ui-select:disabled,
+.ui-textarea:disabled,
+.ui-button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* --- reduced motion --- */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
