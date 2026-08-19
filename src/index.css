@@ -1811,10 +1811,6 @@ button {
   width: min(1180px, 100%);
 }
 
-.settings-page .ui-panel {
-  background: rgba(255, 255, 255, 0.82);
-}
-
 .settings-clean-page {
   display: grid;
   gap: 1rem;

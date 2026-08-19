@@ -36,9 +36,9 @@ export default function SettingsPage() {
         </p>
       </header>
 
-      <div className="settings-layout grid grid-cols-1 md:grid-cols-[220px_minmax(0,1fr)] gap-6 items-start">
+      <div className="settings-layout grid grid-cols-1 lg:grid-cols-[220px_minmax(0,1fr)] gap-6 items-start">
         {/* Internal navigation */}
-        <nav className="settings-nav ui-panel p-2 md:sticky md:top-24 flex md:flex-col gap-1 overflow-x-auto md:overflow-visible" aria-label="设置导航">
+        <nav className="settings-nav ui-panel p-2 lg:sticky lg:top-24 flex lg:flex-col gap-1 overflow-x-auto lg:overflow-visible" aria-label="设置导航">
           {navItems.map((item) => {
             const active = section === item.id;
             return (

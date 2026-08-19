@@ -140,6 +140,14 @@ export const createLiveVerificationReport = async ({ env, fetchImpl = fetch }) =
       try { return JSON.parse(line); } catch { return undefined; }
     })
     .find((line) => line?.type === "result")?.data ?? {};
+  const planSession = travelAgentResultLine.planSession ?? {};
+  const sourceAudit = Array.isArray(travelAgentResultLine.sourceAudit) ? travelAgentResultLine.sourceAudit : [];
+  const auditIds = sourceAudit.map((item) => item.id);
+  const reply = typeof travelAgentResultLine.replyMarkdown === "string" ? travelAgentResultLine.replyMarkdown : "";
+  const rawEnums = ["solo", "twoToThree", "fourToFive", "sixPlus", "transit", "driving", "taxi", "walking", "under100", "100to300", "300to500", "600plus", "unlimited", "relaxed", "balanced", "packed"];
+  const days = Array.isArray(travelAgentResultLine.detailedGuide?.days) ? travelAgentResultLine.detailedGuide.days : [];
+  const weatherAudit = sourceAudit.find((item) => item.id === "source-weather");
+  const routeAudit = sourceAudit.find((item) => item.id === "source-route");
   report.travelAgent = {
     status: travelAgentResponse.status,
     contentType: travelAgentResponse.headers.get("content-type"),
@@ -158,6 +166,18 @@ export const createLiveVerificationReport = async ({ env, fetchImpl = fetch }) =
       : typeof travelAgentResultLine.detailedGuide?.map?.note === "string"
         ? travelAgentResultLine.detailedGuide.map.note
         : null,
+    planSessionGenerationSource: planSession.generationSource ?? null,
+    planSessionProvider: planSession.provider ?? null,
+    planSessionModel: planSession.model ?? null,
+    planSessionMapState: planSession.mapState ?? null,
+    mapStateConsistent: travelAgentResultLine.mapState === planSession.mapState,
+    sourceAuditIdsUnique: new Set(auditIds).size === auditIds.length,
+    markdownHasRulesFallback: /规则引擎/.test(reply),
+    markdownHasUnverifiedMapText: reply.includes("暂无可核验路线"),
+    markdownHasRawEnum: rawEnums.some((value) => reply.includes(value)),
+    weatherSource: weatherAudit?.source ?? null,
+    routeSource: routeAudit?.source ?? null,
+    weatherDatesFromAmap: days.every((day) => day.weather?.status !== "available" || day.weather?.source === "amap"),
   };
 
   return report;
@@ -196,6 +216,18 @@ export const hasPassedLiveVerification = (report) => hasBasicFallbackVerificatio
   && report.travelAgent?.provider === "deepseek"
   && report.travelAgent?.generationSource === "ai"
   && hasHonestLiveMapState(report.travelAgent)
+  // Final source contract: one consistent generation outcome everywhere.
+  && report.travelAgent?.mapStateConsistent === true
+  && report.travelAgent?.planSessionGenerationSource === report.travelAgent?.generationSource
+  && report.travelAgent?.planSessionProvider === report.travelAgent?.provider
+  && report.travelAgent?.planSessionModel === report.travelAgent?.model
+  && report.travelAgent?.sourceAuditIdsUnique === true
+  && report.travelAgent?.markdownHasRulesFallback === false
+  && report.travelAgent?.markdownHasRawEnum === false
+  && (report.travelAgent?.mapState !== "live" || report.travelAgent?.markdownHasUnverifiedMapText === false)
+  && (report.travelAgent?.mapState !== "live" || report.travelAgent?.routeSource === "amap")
+  && ["amap", "weather"].includes(report.travelAgent?.weatherSource ?? "")
+  && report.travelAgent?.weatherDatesFromAmap === true
   && report.inspiration.providerOutcomes.some((outcome) => outcome.provider === "serper" && outcome.outcome === "success");
 
 export const isDirectExecution = (argvEntry, moduleUrl) => {

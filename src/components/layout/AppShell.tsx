@@ -74,15 +74,13 @@ export default function AppShell({ city, onCityClick, context }: AppShellProps) 
         {!isHome && (
           <header className="dashboard-topbar">
             <div className="flex items-center gap-3 min-w-0">
-              {isAgent && (
-                <button
-                  onClick={() => setMobileDrawerOpen(true)}
-                  className="dashboard-icon-button md:hidden"
-                  aria-label="历史对话"
-                >
-                  <History size={17} />
-                </button>
-              )}
+              <button
+                onClick={() => setMobileDrawerOpen(true)}
+                className="dashboard-icon-button lg:hidden"
+                aria-label={isAgent ? "历史对话" : "打开导航"}
+              >
+                <History size={17} />
+              </button>
               <Link to="/" className="dashboard-brand" aria-label="返回去哪玩首页">
                 <span className="brand-mark">
                   <Compass size={16} />
@@ -130,13 +128,13 @@ export default function AppShell({ city, onCityClick, context }: AppShellProps) 
       {/* Mobile Bottom Navigation */}
       <ConsoleMobileNav />
 
-      {/* Mobile History Drawer (slides from the LEFT) */}
+      {/* Mobile/tablet History Drawer (slides from the LEFT) */}
       {mobileDrawerOpen && (
-        <div className="qn-drawer-backdrop md:hidden" onClick={closeDrawer} aria-hidden="true" />
+        <div className="qn-drawer-backdrop lg:hidden" onClick={closeDrawer} aria-hidden="true" />
       )}
       {mobileDrawerOpen && (
         <div
-          className="qn-drawer md:hidden"
+          className="qn-drawer lg:hidden"
           role="dialog"
           aria-modal="true"
           aria-label="历史对话"

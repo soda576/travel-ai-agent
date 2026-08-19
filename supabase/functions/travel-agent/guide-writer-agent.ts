@@ -31,6 +31,18 @@ export const writeDetailedGuide = (input: GuideWriterInput): DetailedGuide => {
   };
   const placeEvidence = input.evidence.filter((item) => item.relatedPlaceNames.some((name) => name === destination));
   const placeEvidenceIds = placeEvidence.map((item) => item.id);
+  const facts = input.verifiedFacts ?? [];
+  const openingHoursFact = facts.find((fact) => fact.kind === "opening_hours");
+  const reservationFact = facts.find((fact) => fact.kind === "reservation");
+  const ticketPriceFact = facts.find((fact) => fact.kind === "ticket_price");
+  const reservationChecklist = [
+    ...(openingHoursFact ? [`官方开放时间：${openingHoursFact.value}`] : []),
+    ...(reservationFact ? [`预约要求：${reservationFact.value}`] : []),
+    ...(openingHoursFact || reservationFact ? [] : ["出发前查看目的地官方开放时间和预约要求；没有证据时不写具体票价或营业时间。"]),
+  ];
+  const budgetBreakdown = ticketPriceFact
+    ? [{ label: "门票/预估费用", amountText: ticketPriceFact.value, evidenceIds: ticketPriceFact.evidenceIds }]
+    : [{ label: "交通与现场消费", amountText: `按${inputLabel(input.state.budgetLevel)}控制；具体金额待来源核验。`, evidenceIds: [] }];
   const days = datesBetween(startDate, endDate).map((date, index) => ({
     date,
     title: `${destination} 第 ${index + 1} 天`,
@@ -54,12 +66,12 @@ export const writeDetailedGuide = (input: GuideWriterInput): DetailedGuide => {
       budgetLevel: inputLabel(input.state.budgetLevel),
       preferences: input.state.preferences,
     },
-    reservationChecklist: ["出发前查看目的地官方开放时间和预约要求；没有证据时不写具体票价或营业时间。"],
+    reservationChecklist,
     days,
     diningAreaAdvice: [`优先选择${destination}周边可现场核验的餐饮区域，不写未经检索确认的商户。`],
-    budgetBreakdown: [{ label: "交通与现场消费", amountText: `按${inputLabel(input.state.budgetLevel)}控制；具体金额待来源核验。`, evidenceIds: [] }],
+    budgetBreakdown,
     alternatives: ["天气、预约或拥挤度不合适时，改用已核验的室内备选；当前没有白名单外地点。"],
-    pitfalls: ["热门地点可能需要提前预约。", "路线、天气和营业信息需在对应日期重新确认。"],
+    pitfalls: ["热门地点客流较大，建议提前规划并错峰前往。", "路线、天气和营业信息需在对应日期重新确认。"],
     map: {
       state: input.mapState,
       note: input.mapState === "live" ? "高德已返回真实起终点路线。" : input.mapState === "estimated" ? "仅部分定位可核验，未标记为实时路线。" : "没有可核验的完整路线。",

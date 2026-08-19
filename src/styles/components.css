@@ -111,6 +111,7 @@
   font-size: 14px;
   font-weight: 550;
   cursor: pointer;
+  white-space: nowrap;
   transition: background-color var(--qn-duration-fast) var(--qn-ease),
     color var(--qn-duration-fast) var(--qn-ease);
 }

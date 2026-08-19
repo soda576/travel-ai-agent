@@ -149,7 +149,8 @@
   padding-right: var(--qn-space-2);
 }
 
-@media (min-width: 768px) {
+/* Desktop sidebar starts at lg (1024px); below that the history drawer is used. */
+@media (min-width: 1024px) {
   .qn-sidebar {
     display: flex;
   }
@@ -279,9 +280,9 @@
 }
 
 .qn-nav-item-active {
-  background: var(--qn-surface);
+  background: var(--qn-surface-strong);
   color: var(--qn-ink);
-  border: 1px solid var(--qn-line);
+  border: 1px solid var(--qn-line-strong);
 }
 
 .qn-sidebar-collapsed .qn-nav-item,
@@ -522,7 +523,8 @@
   padding: 4px var(--qn-space-2) env(safe-area-inset-bottom);
 }
 
-@media (min-width: 768px) {
+/* Mobile/tablet bottom navigation is hidden from lg upwards (sidebar takes over). */
+@media (min-width: 1024px) {
   .qn-mobile-nav {
     display: none;
   }

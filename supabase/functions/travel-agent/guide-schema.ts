@@ -1,4 +1,4 @@
-import type { EvidenceItem, PlanningState, SourceAudit } from "./contracts.ts";
+import type { EvidenceItem, PlanningState, SourceAudit, VerifiedFact } from "./contracts.ts";
 import type { RouteOption, WeatherDay } from "./weather-route-agent.ts";
 
 export type DetailedGuide = {
@@ -46,6 +46,7 @@ export type GuideWriterInput = {
   routes: RouteOption[];
   mapState: "live" | "estimated" | "unavailable";
   sourceAudit: SourceAudit[];
+  verifiedFacts?: VerifiedFact[];
 };
 
 export const canonicalPlaceName = (value: string) => value.trim().replace(/\s+/g, "").toLowerCase();

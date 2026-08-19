@@ -58,25 +58,63 @@ const mapKey = import.meta.env.VITE_AMAP_JS_KEY as string | undefined;
 const securityJsCode = import.meta.env.VITE_AMAP_SECURITY_JS_CODE as string | undefined;
 let amapLoader: Promise<AMapApi> | undefined;
 
+/** Real observable browser-map health, consumed by the settings page. */
+export type AmapBrowserHealth = {
+  status: "not_configured" | "checking" | "reachable" | "degraded" | "unreachable";
+  detail: string;
+  checkedAt?: string;
+};
+
+let browserHealth: AmapBrowserHealth = { status: "not_configured", detail: "尚未加载高德浏览器地图。" };
+
+export const getAmapBrowserHealth = (): AmapBrowserHealth => browserHealth;
+
+const setBrowserHealth = (next: AmapBrowserHealth) => {
+  browserHealth = { ...next, checkedAt: new Date().toISOString() };
+};
+
 // A hosting page may have loaded the official AMap global before this bundle.
 // That is usable without inventing a Key; absent both the public Key and the
 // real global, callers still show the explicit no-map fallback.
 export const isAmapBrowserConfigured = Boolean(mapKey) || (typeof window !== "undefined" && Boolean(window.AMap));
 
+const AMAP_LOAD_TIMEOUT_MS = 12_000;
+
 export function loadAmapBrowserApi(): Promise<AMapApi> {
-  if (window.AMap) return Promise.resolve(window.AMap);
+  if (window.AMap) {
+    setBrowserHealth({ status: "reachable", detail: "高德地图全局脚本已可用。" });
+    return Promise.resolve(window.AMap);
+  }
   if (amapLoader) return amapLoader;
+  if (!mapKey) {
+    setBrowserHealth({ status: "not_configured", detail: "未配置高德 JS API Key，未加载地图脚本。" });
+    return Promise.reject(new Error("未配置高德 JS API Key"));
+  }
+  setBrowserHealth({ status: "checking", detail: "正在加载高德地图脚本…" });
   amapLoader = new Promise((resolve, reject) => {
-    if (!mapKey) {
-      reject(new Error("未配置高德 JS API Key"));
-      return;
-    }
+    const timeoutId = setTimeout(() => {
+      setBrowserHealth({ status: "unreachable", detail: "高德地图脚本加载超时，请检查网络与 Key 配置。" });
+      reject(new Error("高德地图脚本加载超时"));
+    }, AMAP_LOAD_TIMEOUT_MS);
     if (securityJsCode) window._AMapSecurityConfig = { securityJsCode };
     const script = document.createElement("script");
     script.src = `https://webapi.amap.com/maps?v=2.0&key=${encodeURIComponent(mapKey)}`;
     script.async = true;
-    script.onload = () => window.AMap ? resolve(window.AMap) : reject(new Error("高德地图脚本加载失败"));
-    script.onerror = () => reject(new Error("无法连接高德地图，请检查 Key 与域名白名单"));
+    script.onload = () => {
+      clearTimeout(timeoutId);
+      if (window.AMap) {
+        setBrowserHealth({ status: "reachable", detail: "高德地图脚本已成功加载，地图可渲染。" });
+        resolve(window.AMap);
+      } else {
+        setBrowserHealth({ status: "degraded", detail: "高德地图脚本加载完成但全局对象缺失。" });
+        reject(new Error("高德地图脚本加载失败"));
+      }
+    };
+    script.onerror = () => {
+      clearTimeout(timeoutId);
+      setBrowserHealth({ status: "unreachable", detail: "无法连接高德地图，请检查 Key 与域名白名单。" });
+      reject(new Error("无法连接高德地图，请检查 Key 与域名白名单"));
+    };
     document.head.appendChild(script);
   });
   return amapLoader;

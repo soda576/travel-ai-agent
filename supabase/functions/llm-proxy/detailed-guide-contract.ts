@@ -49,7 +49,8 @@ export const detailedGuideSchemaInstruction = `只输出一个 JSON 对象，不
   }],
   "generatedAt": "ISO-8601 string"
 }
-days 必须覆盖 confirmedInputs.startDate 到 endDate。天气、路线、sourceAudit 和 confirmedInputs 必须从 guideInput 原样继承可核验事实；不得编造天气、票价、营业时间、商户或白名单外地点。map.routes 只能复制 guideInput.routes 中的完整对象；没有路线时返回空数组。`;
+days 必须覆盖 confirmedInputs.startDate 到 endDate。天气、路线、sourceAudit 和 confirmedInputs 必须从 guideInput 原样继承可核验事实；不得编造天气、票价、营业时间、商户或白名单外地点。map.routes 只能复制 guideInput.routes 中的完整对象；没有路线时返回空数组。
+精确开放时间、预约要求和金额只能原样复制 guideInput.verifiedFacts 中已核验的事实；guideInput.verifiedFacts 为空或未覆盖某类事实时，不要在 overview、reservationChecklist、segments、pitfalls 或 budgetBreakdown 中写具体时间、金额或预约结论，统一使用“预约和开放安排请在出发前通过官方渠道再次确认”“具体费用请在出发前通过官方渠道确认”这类安全表述。`;
 
 type JsonObject = Record<string, unknown>;
 
